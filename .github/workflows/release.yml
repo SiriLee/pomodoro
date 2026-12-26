@@ -118,7 +118,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $assets = gh release view $env:TAG_NAME --json assets --jq '[.assets[].name]'
+          $assets = @(gh release view $env:TAG_NAME --json assets --jq '.assets[].name')
           if ($LASTEXITCODE -ne 0) { throw "Failed to read release $env:TAG_NAME" }
           if ($assets -notcontains 'latest.yml') { throw 'Release is missing latest.yml' }
           if (-not ($assets -match '^Pomodoro-Setup-.*\.exe\.blockmap$')) {
