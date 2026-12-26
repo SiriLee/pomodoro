@@ -10,6 +10,7 @@ export const IPC = {
   TimerSetPhase: 'timer:set-phase',
   WindowMinimize: 'window:minimize',
   WindowClose: 'window:close',
+  WindowSetMini: 'window:set-mini',
   StateChanged: 'state:changed',
   PhaseCompleted: 'timer:phase-completed',
 } as const

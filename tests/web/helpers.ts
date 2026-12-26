@@ -19,6 +19,7 @@ export const DEFAULT_SNAPSHOT: AppSnapshot = {
   settings: { ...DEFAULT_SETTINGS },
   stats: { date: '2026-12-26', completedSessions: 0, focusMinutes: 0 },
   appVersion: '1.0.0',
+  windowMode: 'full',
 }
 
 type StateListener = (snapshot: AppSnapshot) => void
@@ -97,6 +98,10 @@ export function createMockApi(initial: Partial<AppSnapshot> = {}): MockPomodoroA
     })
   }
 
+  const setMiniMode = async (enabled: boolean): Promise<void> => {
+    emitState({ windowMode: enabled ? 'mini' : 'full' })
+  }
+
   return {
     getSnapshot: vi.fn(async () => current),
     onStateChanged: vi.fn((listener: StateListener) => {
@@ -121,6 +126,7 @@ export function createMockApi(initial: Partial<AppSnapshot> = {}): MockPomodoroA
     resetSettings: vi.fn(resetSettings),
     minimizeWindow: vi.fn(async () => undefined),
     closeWindow: vi.fn(async () => undefined),
+    setMiniMode: vi.fn(setMiniMode),
     emitState,
     emitCompletion,
   }

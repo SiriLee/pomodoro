@@ -4,6 +4,9 @@ export type TimerPhase = (typeof TIMER_PHASES)[number]
 
 export type TimerStatus = 'idle' | 'running' | 'paused'
 
+/** Window presentation: the full timer screen or the compact floating bar. */
+export type WindowMode = 'full' | 'mini'
+
 export interface Settings {
   focusMinutes: number
   shortBreakMinutes: number
@@ -40,6 +43,7 @@ export interface AppSnapshot extends TimerState {
   settings: Settings
   stats: DailyStats
   appVersion: string
+  windowMode: WindowMode
 }
 
 export interface TimerCompletionEvent {

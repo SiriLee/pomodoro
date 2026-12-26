@@ -15,4 +15,5 @@ export interface PomodoroApi {
   resetSettings(): Promise<Settings>
   minimizeWindow(): Promise<void>
   closeWindow(): Promise<void>
+  setMiniMode(enabled: boolean): Promise<void>
 }

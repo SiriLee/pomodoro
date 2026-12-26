@@ -1,15 +1,17 @@
-import { BrowserWindow, Menu, app, ipcMain } from 'electron'
+import { BrowserWindow, Menu, app, ipcMain, screen } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { formatRemaining } from '../shared/format'
 import { IPC } from '../shared/ipc'
 import { phaseStatusLabel, trayStatusLabel } from '../shared/labels'
-import type { AppSnapshot, Settings, TimerCompletionEvent } from '../shared/types'
+import type { AppSnapshot, Settings, TimerCompletionEvent, WindowMode } from '../shared/types'
 import { isTimerPhase } from '../shared/types'
 import { showPhaseCompleteNotification, showTrayHintNotification } from './notifications'
 import { AppStore } from './store'
 import { TimerEngine } from './timer-engine'
 import { AppTray } from './tray'
+import { clampWindowBounds, miniBoundsFor } from './window-bounds'
+import type { WindowBounds } from './window-bounds'
 
 const APP_ID = 'com.slev.pomodoro'
 const WINDOW_TITLE = '番茄钟'
@@ -41,6 +43,8 @@ let loopHandle: NodeJS.Timeout | null = null
 let isQuitting = false
 let hasShownTrayHint = false
 let lastWindowTitle = ''
+let windowMode: WindowMode = 'full'
+let fullWindowBounds: WindowBounds | null = null
 
 function getRuntime(): Runtime {
   if (!runtime) throw new Error('Pomodoro runtime is not ready')
@@ -67,6 +71,50 @@ function showMainWindow(): void {
   win.focus()
 }
 
+/**
+ * Applies a programmatic size change even though the window is not user-resizable.
+ * Some platforms ignore setBounds on non-resizable windows, so it is toggled briefly.
+ */
+function applyWindowBounds(win: BrowserWindow, bounds: WindowBounds): void {
+  win.setResizable(true)
+  win.setBounds(bounds)
+  win.setResizable(false)
+}
+
+/**
+ * Switches between the full timer screen and the compact floating bar while keeping the
+ * same window, renderer state and always-on-top preference. The full bounds are restored
+ * (clamped to the display that still exists) when leaving compact mode.
+ */
+function setMiniMode(enabled: boolean): void {
+  const win = mainWindow
+  if (!win || win.isDestroyed()) return
+
+  const nextMode: WindowMode = enabled ? 'mini' : 'full'
+  if (nextMode === windowMode) return
+
+  const currentBounds = win.getBounds()
+  if (nextMode === 'mini') {
+    fullWindowBounds = currentBounds
+    windowMode = 'mini'
+    const workArea = screen.getDisplayMatching(currentBounds).workArea
+    applyWindowBounds(win, miniBoundsFor(currentBounds, workArea))
+    win.setAlwaysOnTop(true, 'floating')
+  } else {
+    const target = fullWindowBounds ?? {
+      ...currentBounds,
+      width: WINDOW_WIDTH,
+      height: WINDOW_HEIGHT,
+    }
+    windowMode = 'full'
+    applyWindowBounds(win, clampWindowBounds(target, screen.getDisplayMatching(target).workArea))
+    fullWindowBounds = null
+    win.setAlwaysOnTop(getRuntime().store.getSettings().alwaysOnTop)
+  }
+
+  refresh()
+}
+
 function buildSnapshot(now: number): AppSnapshot {
   const { store, engine } = getRuntime()
   return {
@@ -74,6 +122,7 @@ function buildSnapshot(now: number): AppSnapshot {
     settings: store.getSettings(),
     stats: store.getStats(now),
     appVersion: app.getVersion(),
+    windowMode,
   }
 }
 
@@ -176,7 +225,7 @@ function applyAutoLaunch(enabled: boolean): void {
 function applySettingsSideEffects(previous: Settings | null, next: Settings): void {
   const win = mainWindow
   if (win && !win.isDestroyed() && (!previous || previous.alwaysOnTop !== next.alwaysOnTop)) {
-    win.setAlwaysOnTop(next.alwaysOnTop)
+    win.setAlwaysOnTop(windowMode === 'mini' ? true : next.alwaysOnTop)
   }
 
   if (!previous || previous.launchAtLogin !== next.launchAtLogin) {
@@ -235,6 +284,8 @@ async function createWindow(): Promise<BrowserWindow> {
 
   mainWindow = win
   lastWindowTitle = ''
+  windowMode = 'full'
+  fullWindowBounds = null
 
   win.once('ready-to-show', () => {
     if (!START_HIDDEN) win.show()
@@ -254,6 +305,8 @@ async function createWindow(): Promise<BrowserWindow> {
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null
     lastWindowTitle = ''
+    windowMode = 'full'
+    fullWindowBounds = null
   })
 
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -318,6 +371,10 @@ function registerIpcHandlers(): void {
   })
   ipcMain.handle(IPC.WindowClose, () => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close()
+  })
+  ipcMain.handle(IPC.WindowSetMini, (_event, enabled: unknown) => {
+    if (typeof enabled !== 'boolean') return
+    setMiniMode(enabled)
   })
 }
 

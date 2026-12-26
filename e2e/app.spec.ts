@@ -276,6 +276,64 @@ test('closing hides to the tray, keeps timing, and a second launch restores the 
   }
 })
 
+test('compact mode shrinks and pins the window, keeps controls usable and restores the full window', async () => {
+  const userDataDir = createUserDataDir()
+  let app: ElectronApplication | null = null
+
+  try {
+    const running = await launchApp(userDataDir)
+    app = running.app
+    const { page } = running
+    const time = page.getByRole('timer')
+    const windowState = () =>
+      app!.evaluate(({ BrowserWindow }) => {
+        const window = BrowserWindow.getAllWindows()[0]
+        return window
+          ? {
+              bounds: window.getBounds(),
+              alwaysOnTop: window.isAlwaysOnTop(),
+              resizable: window.isResizable(),
+            }
+          : null
+      })
+
+    const initial = await windowState()
+    expect(initial?.bounds.width).toBe(420)
+    expect(initial?.bounds.height).toBe(660)
+    expect(initial?.alwaysOnTop).toBe(false)
+    await expect(time).toHaveText('25:00')
+
+    await page.getByRole('button', { name: '缩略显示' }).click()
+    await expect(page.getByRole('button', { name: '恢复完整窗口' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '缩略显示' })).toHaveCount(0)
+    await expect.poll(async () => (await windowState())?.bounds.width).toBe(240)
+    await expect.poll(async () => (await windowState())?.bounds.height).toBe(64)
+    expect((await windowState())?.alwaysOnTop).toBe(true)
+    expect((await windowState())?.resizable).toBe(false)
+    await expect(time).toHaveText('25:00')
+    await expect(page.getByRole('button', { name: '设置', exact: true })).toHaveCount(0)
+
+    await page.getByRole('button', { name: '开始专注' }).click()
+    await expect(page.getByRole('button', { name: '暂停' })).toBeVisible()
+    await expect(time).not.toHaveText('25:00', { timeout: 4_000 })
+    await page.getByRole('button', { name: '暂停' }).click()
+    await expect(page.getByRole('button', { name: '继续' })).toBeVisible()
+    const pausedTime = (await time.textContent()) ?? ''
+    await page.waitForTimeout(1_300)
+    await expect(time).toHaveText(pausedTime)
+
+    await page.getByRole('button', { name: '恢复完整窗口' }).click()
+    await expect(page.getByRole('button', { name: '设置', exact: true })).toBeVisible()
+    await expect(page.locator('.timer-ring__time')).toHaveText(pausedTime)
+    await expect.poll(async () => (await windowState())?.bounds).toEqual(initial?.bounds)
+    expect((await windowState())?.alwaysOnTop).toBe(false)
+    expect((await windowState())?.resizable).toBe(false)
+  } finally {
+    await closeApp(app)
+    removeUserDataDir(userDataDir)
+  }
+})
+
 test('a completed focus session updates statistics and auto-starts the break', async () => {
   test.setTimeout(120_000)
   const userDataDir = createUserDataDir()

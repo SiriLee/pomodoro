@@ -110,6 +110,14 @@ await page.waitForTimeout(400)
 await shot('confirm.png')
 await page.getByRole('button', { name: '取消' }).click()
 
+// Compact floating window keeps the running focus timer and primary controls.
+await page.getByRole('button', { name: '缩略显示' }).click()
+await page.getByRole('button', { name: '恢复完整窗口' }).waitFor()
+await page.waitForTimeout(500)
+await shot('compact.png')
+await page.getByRole('button', { name: '恢复完整窗口' }).click()
+await page.getByRole('button', { name: '缩略显示' }).waitFor()
+
 await app.close()
 await rm(profileDirectory, { recursive: true, force: true })
 await rm(cacheDirectory, { recursive: true, force: true })

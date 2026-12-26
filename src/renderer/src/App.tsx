@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { PHASE_NAMES, phaseStatusLabel } from '@shared/labels'
+import { PHASE_NAMES, phaseStatusLabel, timerToggleLabel } from '@shared/labels'
 import { phaseDurationMinutes } from '@shared/settings'
 import type { TimerPhase } from '@shared/types'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { CycleProgress } from './components/CycleProgress'
 import { LockIcon, PauseIcon, PlayIcon, ResetIcon, SkipIcon, CheckIcon } from './components/icons'
+import { MiniTimer } from './components/MiniTimer'
 import { PhaseTabs } from './components/PhaseTabs'
 import { SettingsPanel } from './components/SettingsPanel'
 import { TimerRing } from './components/TimerRing'
@@ -25,6 +26,7 @@ export default function App() {
   const [pendingPhase, setPendingPhase] = useState<TimerPhase | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number | null>(null)
+  const isMini = snapshot?.windowMode === 'mini'
 
   useEffect(
     () => () => {
@@ -46,6 +48,18 @@ export default function App() {
   const openSettings = useCallback(() => setSettingsOpen(true), [])
   const closeConfirm = useCallback(() => setPendingPhase(null), [])
 
+  // Overlays belong to the full layout; entering compact mode dismisses them.
+  useEffect(() => {
+    if (!isMini) return
+    setSettingsOpen(false)
+    setPendingPhase(null)
+    setToast(null)
+    if (toastTimer.current !== null) {
+      window.clearTimeout(toastTimer.current)
+      toastTimer.current = null
+    }
+  }, [isMini])
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return
@@ -62,6 +76,16 @@ export default function App() {
         if (event.key === 'Escape') {
           event.preventDefault()
           closeSettings()
+        }
+        return
+      }
+
+      if (isMini) {
+        if (event.ctrlKey || event.metaKey || event.altKey) return
+        if (isTypingTarget(event.target)) return
+        if (event.code === 'Space') {
+          event.preventDefault()
+          void actions.toggle()
         }
         return
       }
@@ -89,20 +113,13 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [actions, closeConfirm, closeSettings, openSettings, pendingPhase, settingsOpen])
+  }, [actions, closeConfirm, closeSettings, isMini, openSettings, pendingPhase, settingsOpen])
 
   if (!snapshot) {
     return <div className="app app--loading" data-phase="focus" aria-busy="true" />
   }
 
-  const primaryLabel =
-    snapshot.status === 'running'
-      ? '暂停'
-      : snapshot.status === 'paused'
-        ? '继续'
-        : snapshot.phase === 'focus'
-          ? '开始专注'
-          : '开始休息'
+  const primaryLabel = timerToggleLabel(snapshot.phase, snapshot.status)
   const primaryTitle =
     snapshot.status === 'running'
       ? '暂停 (空格)'
@@ -132,101 +149,119 @@ export default function App() {
   }
 
   return (
-    <div className="app" data-phase={snapshot.phase}>
-      <TitleBar
-        closeToTray={snapshot.settings.minimizeToTray}
-        onOpenSettings={openSettings}
-        onMinimize={() => void actions.minimizeWindow()}
-        onClose={() => void actions.closeWindow()}
-      />
-
-      <main className="main">
-        <PhaseTabs current={snapshot.phase} onSelect={handleSelectPhase} />
-        <CycleProgress completed={snapshot.cycleProgress} total={snapshot.longBreakInterval} />
-
-        <TimerRing
+    <div
+      className={`app${isMini ? ' app--mini' : ''}`}
+      data-phase={snapshot.phase}
+      data-window-mode={snapshot.windowMode}
+    >
+      {isMini ? (
+        <MiniTimer
           phase={snapshot.phase}
           status={snapshot.status}
           remainingMs={snapshot.remainingMs}
           durationMs={snapshot.durationMs}
+          onToggle={() => void actions.toggle()}
+          onRestore={() => void actions.setMiniMode(false)}
         />
+      ) : (
+        <>
+          <TitleBar
+            closeToTray={snapshot.settings.minimizeToTray}
+            onOpenSettings={openSettings}
+            onEnterMini={() => void actions.setMiniMode(true)}
+            onMinimize={() => void actions.minimizeWindow()}
+            onClose={() => void actions.closeWindow()}
+          />
 
-        <div className="timer-controls">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="重置本轮"
-            title="重置本轮 (R)"
-            disabled={snapshot.status === 'idle'}
-            onClick={() => void actions.reset()}
-          >
-            <ResetIcon />
-          </button>
-          <button
-            type="button"
-            className="primary-button timer-primary"
-            title={primaryTitle}
-            onClick={() => void actions.toggle()}
-          >
-            {snapshot.status === 'running' ? <PauseIcon /> : <PlayIcon />}
-            <span>{primaryLabel}</span>
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="跳过本轮"
-            title="跳过本轮 (S)"
-            onClick={() => void actions.skip()}
-          >
-            <SkipIcon />
-          </button>
-        </div>
+          <main className="main">
+            <PhaseTabs current={snapshot.phase} onSelect={handleSelectPhase} />
+            <CycleProgress completed={snapshot.cycleProgress} total={snapshot.longBreakInterval} />
 
-        <p
-          className="next-hint"
-          aria-label={`下一次：${PHASE_NAMES[snapshot.nextPhase]}，${nextMinutes} 分钟`}
-        >
-          <span className="next-hint__key">下一次</span>
-          <span className="next-hint__dot" aria-hidden="true" />
-          <strong>{PHASE_NAMES[snapshot.nextPhase]}</strong>
-          <span className="next-hint__dot" aria-hidden="true" />
-          <span>{nextMinutes} 分钟</span>
-        </p>
+            <TimerRing
+              phase={snapshot.phase}
+              status={snapshot.status}
+              remainingMs={snapshot.remainingMs}
+              durationMs={snapshot.durationMs}
+            />
 
-        <TodayCard stats={snapshot.stats} />
-        <p className="privacy-note">
-          <LockIcon />
-          数据仅保存在本机
-        </p>
-        <p className="sr-only" role="status" aria-live="polite">
-          {phaseStatusLabel(snapshot.phase, snapshot.status)}
-        </p>
-      </main>
+            <div className="timer-controls">
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="重置本轮"
+                title="重置本轮 (R)"
+                disabled={snapshot.status === 'idle'}
+                onClick={() => void actions.reset()}
+              >
+                <ResetIcon />
+              </button>
+              <button
+                type="button"
+                className="primary-button timer-primary"
+                title={primaryTitle}
+                onClick={() => void actions.toggle()}
+              >
+                {snapshot.status === 'running' ? <PauseIcon /> : <PlayIcon />}
+                <span>{primaryLabel}</span>
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="跳过本轮"
+                title="跳过本轮 (S)"
+                onClick={() => void actions.skip()}
+              >
+                <SkipIcon />
+              </button>
+            </div>
 
-      {settingsOpen && (
-        <SettingsPanel
-          settings={snapshot.settings}
-          version={snapshot.appVersion}
-          onChange={(patch) => void actions.updateSettings(patch)}
-          onClose={closeSettings}
-          onResetDefaults={handleResetDefaults}
-        />
-      )}
+            <p
+              className="next-hint"
+              aria-label={`下一次：${PHASE_NAMES[snapshot.nextPhase]}，${nextMinutes} 分钟`}
+            >
+              <span className="next-hint__key">下一次</span>
+              <span className="next-hint__dot" aria-hidden="true" />
+              <strong>{PHASE_NAMES[snapshot.nextPhase]}</strong>
+              <span className="next-hint__dot" aria-hidden="true" />
+              <span>{nextMinutes} 分钟</span>
+            </p>
 
-      {pendingPhase && (
-        <ConfirmDialog
-          currentPhase={snapshot.phase}
-          nextPhase={pendingPhase}
-          onCancel={closeConfirm}
-          onConfirm={handleConfirmPhaseSwitch}
-        />
-      )}
+            <TodayCard stats={snapshot.stats} />
+            <p className="privacy-note">
+              <LockIcon />
+              数据仅保存在本机
+            </p>
+            <p className="sr-only" role="status" aria-live="polite">
+              {phaseStatusLabel(snapshot.phase, snapshot.status)}
+            </p>
+          </main>
 
-      {toast && (
-        <div className="toast" role="status">
-          <CheckIcon />
-          <span>{toast}</span>
-        </div>
+          {settingsOpen && (
+            <SettingsPanel
+              settings={snapshot.settings}
+              version={snapshot.appVersion}
+              onChange={(patch) => void actions.updateSettings(patch)}
+              onClose={closeSettings}
+              onResetDefaults={handleResetDefaults}
+            />
+          )}
+
+          {pendingPhase && (
+            <ConfirmDialog
+              currentPhase={snapshot.phase}
+              nextPhase={pendingPhase}
+              onCancel={closeConfirm}
+              onConfirm={handleConfirmPhaseSwitch}
+            />
+          )}
+
+          {toast && (
+            <div className="toast" role="status">
+              <CheckIcon />
+              <span>{toast}</span>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

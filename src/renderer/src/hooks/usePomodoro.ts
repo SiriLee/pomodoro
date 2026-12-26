@@ -11,6 +11,7 @@ export interface PomodoroActions {
   resetSettings(): Promise<void>
   minimizeWindow(): Promise<void>
   closeWindow(): Promise<void>
+  setMiniMode(enabled: boolean): Promise<void>
 }
 
 export interface PomodoroController {
@@ -92,6 +93,7 @@ export function usePomodoro(): PomodoroController {
         }),
       minimizeWindow: () => run(() => window.pomodoro.minimizeWindow()),
       closeWindow: () => run(() => window.pomodoro.closeWindow()),
+      setMiniMode: (enabled) => run(() => window.pomodoro.setMiniMode(enabled)),
     }),
     [run],
   )

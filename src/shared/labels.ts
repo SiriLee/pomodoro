@@ -21,6 +21,13 @@ export function phaseStatusLabel(phase: TimerPhase, status: TimerStatus): string
   return '长休息中'
 }
 
+/** Text for the primary timer button in both the full and compact layouts. */
+export function timerToggleLabel(phase: TimerPhase, status: TimerStatus): string {
+  if (status === 'running') return '暂停'
+  if (status === 'paused') return '继续'
+  return phase === 'focus' ? '开始专注' : '开始休息'
+}
+
 export function trayStatusLabel(phase: TimerPhase, status: TimerStatus): string {
   if (status === 'running') {
     if (phase === 'focus') return '专注中'

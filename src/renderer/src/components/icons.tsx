@@ -121,3 +121,20 @@ export function SwapIcon(props: IconProps) {
     </Icon>
   )
 }
+
+export function CompactIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.2" y="4.5" width="17.6" height="15" rx="3" />
+      <rect x="12.2" y="11.8" width="5.6" height="4.6" rx="1.3" fill="currentColor" stroke="none" />
+    </Icon>
+  )
+}
+
+export function ExpandIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5" />
+    </Icon>
+  )
+}

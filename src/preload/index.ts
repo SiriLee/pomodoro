@@ -26,6 +26,7 @@ const api: PomodoroApi = {
   resetSettings: () => ipcRenderer.invoke(IPC.ResetSettings),
   minimizeWindow: () => ipcRenderer.invoke(IPC.WindowMinimize),
   closeWindow: () => ipcRenderer.invoke(IPC.WindowClose),
+  setMiniMode: (enabled: boolean) => ipcRenderer.invoke(IPC.WindowSetMini, enabled),
 }
 
 contextBridge.exposeInMainWorld('pomodoro', api)

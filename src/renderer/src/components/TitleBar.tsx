@@ -1,14 +1,21 @@
 import { BrandMark } from './BrandMark'
-import { CloseIcon, MinusIcon, SettingsIcon } from './icons'
+import { CloseIcon, CompactIcon, MinusIcon, SettingsIcon } from './icons'
 
 interface TitleBarProps {
   closeToTray: boolean
   onOpenSettings: () => void
+  onEnterMini: () => void
   onMinimize: () => void
   onClose: () => void
 }
 
-export function TitleBar({ closeToTray, onOpenSettings, onMinimize, onClose }: TitleBarProps) {
+export function TitleBar({
+  closeToTray,
+  onOpenSettings,
+  onEnterMini,
+  onMinimize,
+  onClose,
+}: TitleBarProps) {
   return (
     <header className="titlebar">
       <div className="titlebar__brand">
@@ -27,6 +34,15 @@ export function TitleBar({ closeToTray, onOpenSettings, onMinimize, onClose }: T
           <SettingsIcon />
         </button>
         <span className="titlebar__divider" aria-hidden="true" />
+        <button
+          type="button"
+          className="window-button"
+          aria-label="缩略显示"
+          title="缩略显示"
+          onClick={onEnterMini}
+        >
+          <CompactIcon />
+        </button>
         <button
           type="button"
           className="window-button"
