@@ -39,19 +39,6 @@ export function showPhaseCompleteNotification(
     onClick,
   )
 }
-
-export function showTrayHintNotification(iconPath: string, onClick: () => void): void {
-  showNotification(
-    {
-      title: '番茄钟已最小化到托盘',
-      body: '计时会在后台继续，点击托盘图标可重新打开窗口。',
-      icon: iconPath,
-      silent: true,
-    },
-    onClick,
-  )
-}
-
 export function showUpdateReadyNotification(
   version: string,
   iconPath: string,
