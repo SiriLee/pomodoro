@@ -1,0 +1,56 @@
+appId: com.slev.pomodoro
+productName: 番茄钟
+copyright: Copyright © 2026 Slev
+
+directories:
+  buildResources: build
+  output: release
+
+files:
+  - out/**/*
+  - package.json
+
+# Runtime icons must live outside app.asar so nativeImage/Tray can load them reliably.
+extraResources:
+  - from: resources
+    to: resources
+    filter:
+      - '*.ico'
+      - '*.png'
+
+asar: true
+compression: maximum
+npmRebuild: false
+
+win:
+  executableName: Pomodoro
+  icon: build/icon.ico
+  electronLanguages:
+    - zh-CN
+    - en-US
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: Pomodoro-${version}-win-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 番茄钟
+  uninstallDisplayName: 番茄钟
+  installerLanguages:
+    - zh_CN
+  language: '2052'
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  artifactName: Pomodoro-Setup-${version}.${ext}
+
+portable:
+  artifactName: Pomodoro-Portable-${version}.${ext}

@@ -1,0 +1,15 @@
+export const IPC = {
+  GetSnapshot: 'app:get-snapshot',
+  UpdateSettings: 'settings:update',
+  ResetSettings: 'settings:reset',
+  TimerStart: 'timer:start',
+  TimerPause: 'timer:pause',
+  TimerToggle: 'timer:toggle',
+  TimerReset: 'timer:reset',
+  TimerSkip: 'timer:skip',
+  TimerSetPhase: 'timer:set-phase',
+  WindowMinimize: 'window:minimize',
+  WindowClose: 'window:close',
+  StateChanged: 'state:changed',
+  PhaseCompleted: 'timer:phase-completed',
+} as const

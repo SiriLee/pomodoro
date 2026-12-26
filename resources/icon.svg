@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="tomato-body" x1="110" y1="150" x2="400" y2="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF7E5F" />
+      <stop offset="0.46" stop-color="#EF543A" />
+      <stop offset="1" stop-color="#D53924" />
+    </linearGradient>
+    <linearGradient id="leaf-dark" x1="140" y1="130" x2="370" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4C9C66" />
+      <stop offset="1" stop-color="#2E7250" />
+    </linearGradient>
+    <linearGradient id="leaf-light" x1="190" y1="130" x2="300" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5BAE76" />
+      <stop offset="1" stop-color="#378057" />
+    </linearGradient>
+  </defs>
+
+  <!-- Tomato body -->
+  <path
+    d="M256 150C330 132 414 164 438 262C462 360 390 438 256 444C122 438 50 360 74 262C98 164 182 132 256 150Z"
+    fill="url(#tomato-body)"
+  />
+
+  <!-- Soft lower shading -->
+  <path
+    d="M88 338C116 402 178 438 256 440C330 438 392 406 424 348C398 414 332 446 256 446C178 446 118 410 88 338Z"
+    fill="#9D2716"
+    opacity="0.2"
+  />
+
+  <!-- Highlights -->
+  <path
+    d="M171 232C150 255 142 289 148 321"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-opacity="0.3"
+    stroke-width="25"
+    stroke-linecap="round"
+  />
+  <ellipse cx="168" cy="211" rx="17" ry="26" fill="#FFFFFF" fill-opacity="0.26" transform="rotate(-31 168 211)" />
+
+  <!-- Stem -->
+  <path
+    d="M256 158C253 132 260 108 280 90"
+    fill="none"
+    stroke="#3B7D54"
+    stroke-width="18"
+    stroke-linecap="round"
+  />
+
+  <!-- Calyx leaves -->
+  <path
+    d="M250 168C224 144 188 132 144 142C172 162 206 178 246 184Z"
+    fill="url(#leaf-dark)"
+  />
+  <path
+    d="M262 168C288 144 324 132 368 142C340 162 306 178 266 184Z"
+    fill="url(#leaf-dark)"
+  />
+  <path
+    d="M250 175C230 189 211 213 199 247C231 233 250 207 258 183Z"
+    fill="url(#leaf-light)"
+  />
+  <path
+    d="M262 175C282 189 301 213 313 247C281 233 262 207 254 183Z"
+    fill="url(#leaf-light)"
+  />
+  <path
+    d="M256 154C272 158 281 172 281 187C268 192 244 192 231 187C231 172 240 158 256 154Z"
+    fill="#3F8A5C"
+  />
+
+  <!-- Leaf veins -->
+  <g fill="none" stroke="#A6D8AE" stroke-linecap="round" stroke-width="5" opacity="0.52">
+    <path d="M242 168C214 150 184 145 162 145" />
+    <path d="M270 168C298 150 328 145 350 145" />
+    <path d="M247 183C232 200 219 217 208 237" />
+    <path d="M265 183C280 200 293 217 304 237" />
+  </g>
+</svg>

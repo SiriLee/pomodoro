@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish Windows release
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Require tag to match package version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($tag -ne "v$version") {
+            throw "Tag '$tag' does not match package.json version 'v$version'."
+          }
+          Write-Host "Building release $tag"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Electron runtime
+        run: node node_modules/electron/install.js
+
+      - name: Verify the tagged commit
+        run: npm run verify
+
+      - name: Build and run Electron end-to-end tests on Windows
+        run: npm run test:e2e
+
+      - name: Build Windows installer and portable executable
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path release -File | Where-Object { $_.Extension -in '.exe', '.zip' }
+          if (-not $files) { throw 'No Windows artifacts were produced.' }
+          $lines = foreach ($file in $files) {
+            '{0}  {1}' -f (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLower(), $file.Name
+          }
+          $lines | Sort-Object | Set-Content -Path release/SHA256SUMS.txt -Encoding ascii
+          Get-Content release/SHA256SUMS.txt
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: pomodoro-windows-release
+          path: |
+            release/Pomodoro-Setup-*.exe
+            release/Pomodoro-Portable-*.exe
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $tag = $env:TAG_NAME
+          $setup = @(Get-ChildItem -Path release -Filter 'Pomodoro-Setup-*.exe')
+          $portable = @(Get-ChildItem -Path release -Filter 'Pomodoro-Portable-*.exe')
+          if ($setup.Count -ne 1 -or $portable.Count -ne 1) {
+            throw "Expected one installer and one portable executable, found $($setup.Count) and $($portable.Count)."
+          }
+          $assets = @($setup[0].FullName, $portable[0].FullName, (Resolve-Path 'release/SHA256SUMS.txt').Path)
+
+          gh release view $tag --json tagName | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag @assets --title "番茄钟 $tag" --generate-notes --verify-tag
+          } else {
+            gh release upload $tag @assets --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Failed to publish release $tag" }
+
+      - name: Verify published release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          gh release view $env:TAG_NAME --json tagName,url,isDraft,assets --jq '{tag: .tagName, url: .url, draft: .isDraft, assets: [.assets[].name]}'
