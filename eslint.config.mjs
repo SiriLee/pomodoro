@@ -16,6 +16,8 @@ export default tseslint.config(
       'tmp/**',
       'resources/**',
       'build/**',
+      // Local agent worktrees can contain duplicate tsconfig files.
+      '.agents/**',
     ],
   },
   js.configs.recommended,
