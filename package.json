@@ -1,7 +1,7 @@
 {
   "name": "pomodoro",
   "productName": "番茄钟",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "现代简约的 Windows 番茄钟桌面应用，帮助你专注工作与学习。",
   "author": "Slev",
   "license": "MIT",
