@@ -7,11 +7,7 @@ import { phaseStatusLabel, trayStatusLabel } from '../shared/labels'
 import type { AppSnapshot, Settings, TimerCompletionEvent, WindowMode } from '../shared/types'
 import type { UpdateState } from '../shared/updates'
 import { isTimerPhase } from '../shared/types'
-import {
-  showPhaseCompleteNotification,
-  showTrayHintNotification,
-  showUpdateReadyNotification,
-} from './notifications'
+import { showPhaseCompleteNotification, showUpdateReadyNotification } from './notifications'
 import { AppStore } from './store'
 import { TimerEngine } from './timer-engine'
 import { AppTray } from './tray'
@@ -49,7 +45,6 @@ let runtime: Runtime | null = null
 let mainWindow: BrowserWindow | null = null
 let loopHandle: NodeJS.Timeout | null = null
 let isQuitting = false
-let hasShownTrayHint = false
 let lastWindowTitle = ''
 let windowMode: WindowMode = 'full'
 let fullWindowBounds: WindowBounds | null = null
@@ -248,15 +243,6 @@ function applySettingsSideEffects(previous: Settings | null, next: Settings): vo
   }
 }
 
-function showTrayHintOnce(): void {
-  if (hasShownTrayHint) return
-  hasShownTrayHint = true
-
-  const rt = runtime
-  if (!rt || !rt.store.getSettings().notificationsEnabled) return
-  showTrayHintNotification(resourcePath('icon.png'), showMainWindow)
-}
-
 function createTray(): AppTray {
   const tray = new AppTray({
     onToggle: () => runEngineCommand((engine, now) => engine.toggle(now)),
@@ -314,7 +300,6 @@ async function createWindow(): Promise<BrowserWindow> {
 
     event.preventDefault()
     win.hide()
-    showTrayHintOnce()
   })
 
   win.on('closed', () => {
