@@ -5,11 +5,18 @@ import { formatRemaining } from '../shared/format'
 import { IPC } from '../shared/ipc'
 import { phaseStatusLabel, trayStatusLabel } from '../shared/labels'
 import type { AppSnapshot, Settings, TimerCompletionEvent, WindowMode } from '../shared/types'
+import type { UpdateState } from '../shared/updates'
 import { isTimerPhase } from '../shared/types'
-import { showPhaseCompleteNotification, showTrayHintNotification } from './notifications'
+import {
+  showPhaseCompleteNotification,
+  showTrayHintNotification,
+  showUpdateReadyNotification,
+} from './notifications'
 import { AppStore } from './store'
 import { TimerEngine } from './timer-engine'
 import { AppTray } from './tray'
+import { createAppUpdater } from './updater'
+import type { UpdateController } from './update-controller'
 import { clampWindowBounds, miniBoundsFor } from './window-bounds'
 import type { WindowBounds } from './window-bounds'
 
@@ -35,6 +42,7 @@ interface Runtime {
   store: AppStore
   engine: TimerEngine
   tray: AppTray | null
+  updater: UpdateController
 }
 
 let runtime: Runtime | null = null
@@ -57,6 +65,13 @@ function resourcePath(fileName: string): string {
     ? join(process.resourcesPath, 'resources')
     : join(app.getAppPath(), 'resources')
   return join(resourcesDirectory, fileName)
+}
+
+function sendUpdateState(state: UpdateState): void {
+  const win = mainWindow
+  if (win && !win.isDestroyed()) {
+    win.webContents.send(IPC.UpdateStateChanged, state)
+  }
 }
 
 function windowIconPath(): string {
@@ -376,6 +391,14 @@ function registerIpcHandlers(): void {
     if (typeof enabled !== 'boolean') return
     setMiniMode(enabled)
   })
+
+  ipcMain.handle(IPC.UpdateGetState, () => getRuntime().updater.getState())
+  ipcMain.handle(IPC.UpdateCheck, async () => {
+    await getRuntime().updater.check()
+  })
+  ipcMain.handle(IPC.UpdateInstall, () => {
+    getRuntime().updater.install()
+  })
 }
 
 function requestQuit(): void {
@@ -394,7 +417,16 @@ async function start(): Promise<void> {
 
   const store = new AppStore(join(app.getPath('userData'), 'pomodoro-data.json'))
   const engine = new TimerEngine(store.getSettings())
-  runtime = { store, engine, tray: null }
+  const updater = createAppUpdater({
+    currentVersion: app.getVersion(),
+    onStateChanged: sendUpdateState,
+    onUpdateDownloaded: (version) => {
+      if (store.getSettings().notificationsEnabled) {
+        showUpdateReadyNotification(version, resourcePath('icon.png'), showMainWindow)
+      }
+    },
+  })
+  runtime = { store, engine, tray: null, updater }
 
   registerIpcHandlers()
   await createWindow()
@@ -405,6 +437,7 @@ async function start(): Promise<void> {
   if (START_HIDDEN && !runtime.tray.isAvailable) showMainWindow()
 
   refresh()
+  updater.start()
 }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
@@ -418,6 +451,7 @@ if (!hasSingleInstanceLock) {
 
   app.on('before-quit', () => {
     isQuitting = true
+    runtime?.updater.stop()
     if (loopHandle) {
       clearTimeout(loopHandle)
       loopHandle = null

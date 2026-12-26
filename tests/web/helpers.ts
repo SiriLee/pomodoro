@@ -7,6 +7,7 @@ import type {
   TimerCompletionEvent,
   TimerPhase,
 } from '../../src/shared/types'
+import type { UpdateState } from '../../src/shared/updates'
 
 export const DEFAULT_SNAPSHOT: AppSnapshot = {
   phase: 'focus',
@@ -22,27 +23,43 @@ export const DEFAULT_SNAPSHOT: AppSnapshot = {
   windowMode: 'full',
 }
 
+export const DEFAULT_UPDATE_STATE: UpdateState = {
+  status: 'disabled',
+  currentVersion: '1.0.0',
+  version: null,
+  percent: null,
+  message: null,
+  reason: 'development',
+}
+
 type StateListener = (snapshot: AppSnapshot) => void
 type CompletionListener = (event: TimerCompletionEvent) => void
+type UpdateListener = (state: UpdateState) => void
 
 export interface MockPomodoroApi extends PomodoroApi {
   emitState(next: Partial<AppSnapshot>): void
   emitCompletion(event: TimerCompletionEvent): void
+  emitUpdateState(next: UpdateState): void
 }
 
 /**
  * In-memory stand-in for the preload bridge. Settings commands apply and push state so
  * the settings panel can be tested end to end without Electron.
  */
-export function createMockApi(initial: Partial<AppSnapshot> = {}): MockPomodoroApi {
+export function createMockApi(
+  initial: Partial<AppSnapshot> = {},
+  initialUpdateState: UpdateState = DEFAULT_UPDATE_STATE,
+): MockPomodoroApi {
   let current: AppSnapshot = {
     ...DEFAULT_SNAPSHOT,
     ...initial,
     settings: { ...(initial.settings ?? DEFAULT_SNAPSHOT.settings) },
     stats: { ...(initial.stats ?? DEFAULT_SNAPSHOT.stats) },
   }
+  let currentUpdateState: UpdateState = { ...initialUpdateState }
   const stateListeners = new Set<StateListener>()
   const completionListeners = new Set<CompletionListener>()
+  const updateListeners = new Set<UpdateListener>()
 
   const emitState = (next: Partial<AppSnapshot>) => {
     current = {
@@ -56,6 +73,11 @@ export function createMockApi(initial: Partial<AppSnapshot> = {}): MockPomodoroA
 
   const emitCompletion = (event: TimerCompletionEvent) => {
     for (const listener of [...completionListeners]) listener(event)
+  }
+
+  const emitUpdateState = (next: UpdateState) => {
+    currentUpdateState = { ...next }
+    for (const listener of [...updateListeners]) listener(currentUpdateState)
   }
 
   const updateSettings = async (patch: Partial<Settings>): Promise<Settings> => {
@@ -127,13 +149,26 @@ export function createMockApi(initial: Partial<AppSnapshot> = {}): MockPomodoroA
     minimizeWindow: vi.fn(async () => undefined),
     closeWindow: vi.fn(async () => undefined),
     setMiniMode: vi.fn(setMiniMode),
+    getUpdateState: vi.fn(async () => currentUpdateState),
+    onUpdateStateChanged: vi.fn((listener: UpdateListener) => {
+      updateListeners.add(listener)
+      return () => {
+        updateListeners.delete(listener)
+      }
+    }),
+    checkForUpdates: vi.fn(async () => undefined),
+    installUpdate: vi.fn(async () => undefined),
     emitState,
     emitCompletion,
+    emitUpdateState,
   }
 }
 
-export function installMockApi(initial: Partial<AppSnapshot> = {}): MockPomodoroApi {
-  const api = createMockApi(initial)
+export function installMockApi(
+  initial: Partial<AppSnapshot> = {},
+  initialUpdateState: UpdateState = DEFAULT_UPDATE_STATE,
+): MockPomodoroApi {
+  const api = createMockApi(initial, initialUpdateState)
   window.pomodoro = api
   return api
 }

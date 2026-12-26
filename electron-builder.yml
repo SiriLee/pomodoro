@@ -54,3 +54,11 @@ nsis:
 
 portable:
   artifactName: Pomodoro-Portable-${version}.${ext}
+
+# electron-updater reads resources/app-update.yml generated from this config and
+# checks the latest stable GitHub Release (latest.yml) for NSIS installs.
+publish:
+  provider: github
+  owner: SiriLee
+  repo: pomodoro
+  releaseType: release

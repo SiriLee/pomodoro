@@ -114,6 +114,16 @@ jobs:
           $lines | Sort-Object | Set-Content -Path release/SHA256SUMS.txt -Encoding ascii
           Get-Content release/SHA256SUMS.txt
 
+      - name: Verify auto-update metadata
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'release/latest.yml')) { throw 'latest.yml was not generated.' }
+          $blockmaps = @(Get-ChildItem -Path release -Filter 'Pomodoro-Setup-*.exe.blockmap')
+          if ($blockmaps.Count -ne 1) {
+            throw "Expected one NSIS blockmap, found $($blockmaps.Count)."
+          }
+          Get-Content release/latest.yml
+
       - name: Show generated artifacts
         shell: pwsh
         run: Get-ChildItem -Path release -File | Select-Object Name, Length
@@ -124,7 +134,9 @@ jobs:
           name: pomodoro-windows-preview
           path: |
             release/Pomodoro-Setup-*.exe
+            release/Pomodoro-Setup-*.exe.blockmap
             release/Pomodoro-Portable-*.exe
+            release/latest.yml
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7

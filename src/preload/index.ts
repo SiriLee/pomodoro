@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { PomodoroApi } from '../shared/api'
 import { IPC } from '../shared/ipc'
 import type { AppSnapshot, Settings, TimerCompletionEvent, TimerPhase } from '../shared/types'
+import type { UpdateState } from '../shared/updates'
 
 const api: PomodoroApi = {
   getSnapshot: () => ipcRenderer.invoke(IPC.GetSnapshot),
@@ -27,6 +28,14 @@ const api: PomodoroApi = {
   minimizeWindow: () => ipcRenderer.invoke(IPC.WindowMinimize),
   closeWindow: () => ipcRenderer.invoke(IPC.WindowClose),
   setMiniMode: (enabled: boolean) => ipcRenderer.invoke(IPC.WindowSetMini, enabled),
+  getUpdateState: () => ipcRenderer.invoke(IPC.UpdateGetState),
+  onUpdateStateChanged: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: UpdateState) => listener(state)
+    ipcRenderer.on(IPC.UpdateStateChanged, handler)
+    return () => ipcRenderer.removeListener(IPC.UpdateStateChanged, handler)
+  },
+  checkForUpdates: () => ipcRenderer.invoke(IPC.UpdateCheck),
+  installUpdate: () => ipcRenderer.invoke(IPC.UpdateInstall),
 }
 
 contextBridge.exposeInMainWorld('pomodoro', api)

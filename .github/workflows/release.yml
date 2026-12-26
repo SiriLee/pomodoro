@@ -72,7 +72,9 @@ jobs:
           name: pomodoro-windows-release
           path: |
             release/Pomodoro-Setup-*.exe
+            release/Pomodoro-Setup-*.exe.blockmap
             release/Pomodoro-Portable-*.exe
+            release/latest.yml
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
@@ -89,7 +91,18 @@ jobs:
           if ($setup.Count -ne 1 -or $portable.Count -ne 1) {
             throw "Expected one installer and one portable executable, found $($setup.Count) and $($portable.Count)."
           }
-          $assets = @($setup[0].FullName, $portable[0].FullName, (Resolve-Path 'release/SHA256SUMS.txt').Path)
+          $blockmaps = @(Get-ChildItem -Path release -Filter 'Pomodoro-Setup-*.exe.blockmap')
+          if ($blockmaps.Count -ne 1) {
+            throw "Expected one NSIS blockmap, found $($blockmaps.Count)."
+          }
+          $latest = Get-Item 'release/latest.yml'
+          $assets = @(
+            $setup[0].FullName,
+            $portable[0].FullName,
+            $latest.FullName,
+            $blockmaps[0].FullName,
+            (Resolve-Path 'release/SHA256SUMS.txt').Path
+          )
 
           gh release view $tag --json tagName | Out-Null
           if ($LASTEXITCODE -ne 0) {
@@ -105,4 +118,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
+          $assets = gh release view $env:TAG_NAME --json assets --jq '[.assets[].name]'
+          if ($LASTEXITCODE -ne 0) { throw "Failed to read release $env:TAG_NAME" }
+          if ($assets -notcontains 'latest.yml') { throw 'Release is missing latest.yml' }
+          if (-not ($assets -match '^Pomodoro-Setup-.*\.exe\.blockmap$')) {
+            throw 'Release is missing the NSIS blockmap'
+          }
           gh release view $env:TAG_NAME --json tagName,url,isDraft,assets --jq '{tag: .tagName, url: .url, draft: .isDraft, assets: [.assets[].name]}'

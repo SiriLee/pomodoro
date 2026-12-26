@@ -11,7 +11,9 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { TimerRing } from './components/TimerRing'
 import { TitleBar } from './components/TitleBar'
 import { TodayCard } from './components/TodayCard'
+import { UpdatePrompt } from './components/UpdatePrompt'
 import { usePomodoro } from './hooks/usePomodoro'
+import { useUpdater } from './hooks/useUpdater'
 
 function isTypingTarget(target: EventTarget | null): boolean {
   return (
@@ -22,11 +24,14 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 export default function App() {
   const { snapshot, actions } = usePomodoro()
+  const { state: updateState, checkForUpdates, installUpdate } = useUpdater()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [pendingPhase, setPendingPhase] = useState<TimerPhase | null>(null)
+  const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number | null>(null)
   const isMini = snapshot?.windowMode === 'mini'
+  const readyUpdateVersion = updateState?.status === 'downloaded' ? updateState.version : null
 
   useEffect(
     () => () => {
@@ -240,9 +245,12 @@ export default function App() {
             <SettingsPanel
               settings={snapshot.settings}
               version={snapshot.appVersion}
+              updateState={updateState}
               onChange={(patch) => void actions.updateSettings(patch)}
               onClose={closeSettings}
               onResetDefaults={handleResetDefaults}
+              onCheckForUpdates={() => void checkForUpdates()}
+              onInstallUpdate={() => void installUpdate()}
             />
           )}
 
@@ -260,6 +268,14 @@ export default function App() {
               <CheckIcon />
               <span>{toast}</span>
             </div>
+          )}
+
+          {readyUpdateVersion !== null && readyUpdateVersion !== dismissedUpdateVersion && (
+            <UpdatePrompt
+              version={readyUpdateVersion}
+              onInstall={() => void installUpdate()}
+              onDismiss={() => setDismissedUpdateVersion(readyUpdateVersion)}
+            />
           )}
         </>
       )}

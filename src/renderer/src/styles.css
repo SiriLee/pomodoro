@@ -916,6 +916,54 @@ input:focus-visible {
   cursor: pointer;
 }
 
+.update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 2px 0 4px;
+}
+
+.update-row__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.update-row__title {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.update-row__detail {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.update-row__button {
+  flex: 0 0 auto;
+}
+
+.update-progress {
+  height: 4px;
+  margin: 4px 0 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--field);
+}
+
+.update-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-strong);
+  transition: width 0.2s ease;
+}
+
 .stepper {
   display: inline-flex;
   align-items: center;
@@ -1215,6 +1263,70 @@ input:focus-visible {
   width: 14px;
   height: 14px;
   color: #a8e0be;
+}
+
+.update-prompt {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 16px;
+  border-radius: 999px;
+  background: #2b2621;
+  color: #fffdf9;
+  white-space: nowrap;
+  box-shadow: 0 12px 30px -10px rgba(30, 22, 15, 0.45);
+  transform: translateX(-50%);
+  animation: toast-in 0.22s ease-out;
+}
+
+.update-prompt__text {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.update-prompt__install {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-strong);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 650;
+  transition: filter 0.16s ease;
+}
+
+.update-prompt__install:hover {
+  filter: brightness(1.08);
+}
+
+.update-prompt__dismiss {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 253, 249, 0.72);
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.update-prompt__dismiss:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.update-prompt__dismiss svg {
+  width: 13px;
+  height: 13px;
 }
 
 @keyframes breathe {

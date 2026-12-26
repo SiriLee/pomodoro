@@ -10,7 +10,7 @@
 - 计时必须在窗口隐藏到托盘后仍准确工作，并且不依赖网络。
 - 所有数据只保存在本机。
 
-非目标：账号系统、云同步、团队协作、任务管理、白噪音、自动更新和移动端。
+非目标：账号系统、云同步、团队协作、任务管理、白噪音和移动端。
 
 ## 2. 技术选型
 
@@ -43,6 +43,7 @@ flowchart LR
 - **preload** 只暴露 `PomodoroApi` 中列出的方法，不暴露 `ipcRenderer` 或 Node 能力。
 - **渲染层**只渲染 `AppSnapshot` 并发送用户命令；它不自己倒计时。主进程在运行中每 100 ms 推送一次快照，空闲/暂停时每 30 秒检查一次日期变化。
 - **窗口模式**也由主进程持有并随 `AppSnapshot.windowMode` 推送；渲染层据此在完整界面（`full`）和缩略悬浮条（`mini`）之间切换，窗口尺寸、位置和置顶状态由主进程管理。
+- **应用更新**由主进程的 `UpdateController` 持有状态：它包装 `electron-updater` 的检查、下载和安装事件，通过独立的更新 IPC 推送给设置面板与底部提示；渲染层不直接访问网络。
 - 托盘和窗口共用同一份 `AppSnapshot`。关闭到托盘不会影响计时循环。
 
 ## 4. 计时语义
@@ -135,7 +136,7 @@ flowchart LR
 - preload 仅暴露白名单 API；渲染层的设置补丁在进入存储前经过 `sanitizeSettings`/`patchSettings` 校验，阶段切换经过 `isTimerPhase` 验证。
 - 打包渲染层由构建插件注入严格 CSP：`default-src 'none'`，脚本、图片、字体、连接都限制在本地；仅样式允许内联（构建产物和 CSS 变量需要）。
 - 禁止新窗口、webview 和导航离开应用；开发模式仅允许 Vite 开发服务器地址。
-- 应用不发起网络请求，不加载远端资源，不包含第三方分析或遥测 SDK。
+- 渲染层不发起网络请求，也不加载远端资源；只有主进程中的 `electron-updater` 在安装版检查更新时访问 GitHub Releases。应用不包含第三方分析或遥测 SDK。
 - 仅在未打包进程（本地开发/端到端测试）中允许 `POMODORO_USER_DATA_DIR` 覆盖数据目录；打包版始终使用系统用户数据目录。
 - 生产代码不包含测试专用的时钟加速或状态后门。
 
@@ -183,22 +184,33 @@ flowchart LR
 - **缩略悬浮窗**：主进程在进入缩略前保存完整窗口的 bounds，把窗口临时设为可调整大小后 `setBounds` 到迷你尺寸并夹取到当前显示器工作区；恢复时夹取回原显示器的可用区域（原显示器断开时落到最近的显示器），随后恢复不可调整大小。复用同一窗口和渲染进程，因此计时、提示音和状态推送不中断；窗口模式也写回快照供渲染层切换布局。
 - **窗口标题**：主进程把倒计时和状态写入窗口标题，任务栏悬停也能看到当前状态。
 
+### 8.1 应用内更新
+
+- 仅 Windows NSIS 安装版启用：`app.isPackaged` 为真、平台为 `win32` 且不存在 `PORTABLE_EXECUTABLE_FILE`。便携版、开发环境和其它系统返回 `disabled` 状态及原因，不初始化更新器。
+- `electron-builder.yml` 的 `publish` 配置生成 `resources/app-update.yml`，指向 GitHub 仓库的稳定 Release；`latest.yml` 与 NSIS 安装包的 `.blockmap` 随 `.exe` 一起上传到 Release。
+- `electron-updater` 配置为自动下载、退出应用时自动安装、不接收预发布版本。启动约 8 秒后检查一次，之后每 4 小时仅在空闲/已是最新/上次失败时复查；检查中、下载中或已就绪时不会重复检查。
+- 状态流转：`idle → checking → available → downloading → downloaded`，或 `checking → up-to-date/error`。事件监听由 `UpdateController` 统一转成不可变的 `UpdateState`，状态文案由 `describeUpdateState` 生成，便于测试。
+- 设置面板的“应用更新”区域显示当前状态、下载进度、检查更新/重试按钮，以及下载完成后的“重启并安装”按钮。下载完成后，完整窗口底部显示可关闭的非模态提示，主界面不因弹窗中断计时。
+- 下载完成后，如果“桌面通知”开启，会发送一条静音系统通知；点击通知只显示主窗口。设置面板的版本号仍在底部，更新状态不写入本地数据文件。
+- “重启并安装”调用 `autoUpdater.quitAndInstall(true, true)`：静默运行 NSIS 更新并重新启动。用户不点击时，退出应用（包括托盘菜单的“退出番茄钟”）会自动静默安装。
+- 更新失败只记录在主进程日志和设置面板的重试状态中，不弹出阻塞对话框；下次自动复查或手动重试会重新开始。
+
 ## 9. 构建与发布
 
 - `electron-vite` 输出 `out/main/index.js`、`out/preload/index.js` 和 `out/renderer/`。
-- electron-builder 配置只把 `out/**/*` 和 `package.json` 放进 `app.asar`；图标通过 `extraResources` 复制到 `resources/resources/`，运行时从 `process.resourcesPath` 加载，避免 asar 内图标读取问题。
+- 应用代码只把 `out/**/*` 和 `package.json` 放进 `app.asar`；唯一的生产依赖 `electron-updater` 及其依赖树由 electron-builder 自动收集进 `node_modules`。图标通过 `extraResources` 复制到 `resources/resources/`，运行时从 `process.resourcesPath` 加载，避免 asar 内图标读取问题。
 - Windows 目标：`nsis` 安装包（非一键，可选择目录）和 `portable` 便携可执行文件，架构 x64。
 - 代码未签名；CI 设置 `CSC_IDENTITY_AUTO_DISCOVERY=false`，避免无意义的签名探测。
-- CI 与 Release 工作流的职责见 README 的“CI / CD”一节。正式版本通过 `v*` 标签触发；Release 工作流再次运行 `verify`，校验标签与 `package.json` 版本一致，构建后生成校验和，并创建/更新 GitHub Release。
+- CI 与 Release 工作流的职责见 README 的“CI / CD”一节。正式版本通过 `v*` 标签触发；Release 工作流再次运行 `verify`，校验标签与 `package.json` 版本一致，构建后生成校验和、`latest.yml` 与 `.blockmap`，并创建/更新 GitHub Release；发布后还会校验 `latest.yml` 和 blockmap 已上传。
 - CI 产物保存在工作流 Artifact 中用于验证；只有 Release 工作流会写入 GitHub Releases。
 
 ## 10. 测试策略
 
-| 层级     | 工具                             | 覆盖重点                                                                                                                                |
-| -------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 领域逻辑 | Vitest（Node 环境）              | 状态机 20 项、设置 10 项、统计/格式化 7 项、通知文案 6 项、存储 8 项、窗口边界 5 项。                                                   |
-| 界面     | Vitest + jsdom + Testing Library | 主界面 11 项、设置 5 项、缩略窗口 3 项；IPC 桥接用内存实现，提示音被 mock。                                                             |
-| 端到端   | Playwright Electron              | 真实构建产物：计时控制、阶段切换、快捷键、设置持久化与重置、关闭到托盘、单实例恢复、缩略窗口缩放/置顶/控制与恢复、真实 1 分钟专注完成。 |
+| 层级     | 工具                             | 覆盖重点                                                                                                                                                      |
+| -------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 领域逻辑 | Vitest（Node 环境）              | 状态机 20 项、设置 10 项、统计/格式化 7 项、通知文案 6 项、存储 8 项、窗口边界 5 项、更新状态/文案 7 项、更新控制器 9 项。                                    |
+| 界面     | Vitest + jsdom + Testing Library | 主界面 11 项、设置 5 项、缩略窗口 3 项、应用更新 4 项；IPC 桥接用内存实现，提示音被 mock。                                                                    |
+| 端到端   | Playwright Electron              | 真实构建产物：计时控制、阶段切换、快捷键、设置持久化与重置、关闭到托盘、单实例恢复、缩略窗口缩放/置顶/控制与恢复、真实 1 分钟专注完成、开发环境更新状态展示。 |
 
 端到端测试用 `POMODORO_USER_DATA_DIR` 隔离数据目录；Linux 下使用 Xvfb + D-Bus，Windows 上直接在交互式桌面会话中运行。CI 与 Release 流水线都会在 Windows 上运行这套测试。真实完成用例会等待墙钟 60 秒，配置上单独设置 120 秒超时，避免依赖隐藏的测试时钟。
 
@@ -207,6 +219,5 @@ flowchart LR
 - 可选深色主题和更多语言。
 - 可选的完成音效选择与音量。
 - 每轮结束时记录更细的会话历史、周视图或导出。
-- 自动更新（需要签名与发布 feed）。
 - 计时状态跨重启恢复。
 - Windows arm64 构建。

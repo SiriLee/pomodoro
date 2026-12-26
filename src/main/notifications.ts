@@ -51,3 +51,19 @@ export function showTrayHintNotification(iconPath: string, onClick: () => void):
     onClick,
   )
 }
+
+export function showUpdateReadyNotification(
+  version: string,
+  iconPath: string,
+  onClick: () => void,
+): void {
+  showNotification(
+    {
+      title: '新版本已就绪',
+      body: `v${version} 已下载完成，重启番茄钟后会自动安装。`,
+      icon: iconPath,
+      silent: true,
+    },
+    onClick,
+  )
+}

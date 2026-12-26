@@ -1,6 +1,8 @@
 import type { Settings } from '@shared/types'
 import type { NumericSettingKey } from '@shared/settings'
 import { SETTINGS_LIMITS } from '@shared/settings'
+import { describeUpdateState } from '@shared/updates'
+import type { UpdateState } from '@shared/updates'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { CloseIcon } from './icons'
 import { NumberStepper } from './NumberStepper'
@@ -9,9 +11,12 @@ import { ToggleRow } from './ToggleRow'
 interface SettingsPanelProps {
   settings: Settings
   version: string
+  updateState: UpdateState | null
   onChange: (patch: Partial<Settings>) => void
   onClose: () => void
   onResetDefaults: () => void
+  onCheckForUpdates: () => void
+  onInstallUpdate: () => void
 }
 
 interface DurationField {
@@ -60,11 +65,15 @@ function numericPatch<K extends NumericSettingKey>(key: K, value: number): Pick<
 export function SettingsPanel({
   settings,
   version,
+  updateState,
   onChange,
   onClose,
   onResetDefaults,
+  onCheckForUpdates,
+  onInstallUpdate,
 }: SettingsPanelProps) {
   const panelRef = useFocusTrap<HTMLDivElement>(true)
+  const updateCopy = describeUpdateState(updateState)
 
   return (
     <div className="modal-backdrop">
@@ -157,7 +166,7 @@ export function SettingsPanel({
             />
             <ToggleRow
               title="桌面通知"
-              description="阶段完成时发送 Windows 系统通知"
+              description="阶段完成或更新就绪时发送 Windows 系统通知"
               checked={settings.notificationsEnabled}
               onChange={(checked) => onChange({ notificationsEnabled: checked })}
             />
@@ -179,6 +188,54 @@ export function SettingsPanel({
               checked={settings.launchAtLogin}
               onChange={(checked) => onChange({ launchAtLogin: checked })}
             />
+          </section>
+
+          <section className="settings-group" aria-labelledby="settings-updates">
+            <h3 id="settings-updates" className="settings-group__title">
+              应用更新
+            </h3>
+            <div className="update-row">
+              <div className="update-row__copy">
+                <span className="update-row__title">{updateCopy.title}</span>
+                <span
+                  className="update-row__detail"
+                  title={
+                    updateState?.status === 'error' ? (updateState.message ?? undefined) : undefined
+                  }
+                >
+                  {updateCopy.detail}
+                </span>
+              </div>
+              {updateCopy.actionLabel && updateCopy.action && (
+                <button
+                  type="button"
+                  className={
+                    updateCopy.action === 'install'
+                      ? 'primary-button primary-button--compact update-row__button'
+                      : 'soft-button update-row__button'
+                  }
+                  disabled={updateCopy.busy}
+                  onClick={updateCopy.action === 'install' ? onInstallUpdate : onCheckForUpdates}
+                >
+                  {updateCopy.actionLabel}
+                </button>
+              )}
+            </div>
+            {updateState?.status === 'downloading' && (
+              <div
+                className="update-progress"
+                role="progressbar"
+                aria-label="更新下载进度"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={updateState.percent ?? 0}
+              >
+                <span style={{ width: `${updateState.percent ?? 0}%` }} />
+              </div>
+            )}
+            <p className="settings-group__note">
+              安装版会在启动后自动检查并在后台下载更新；退出应用时会自动安装，也可以在这里立即重启安装。
+            </p>
           </section>
         </div>
 

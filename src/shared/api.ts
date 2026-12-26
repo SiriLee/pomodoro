@@ -1,4 +1,5 @@
 import type { AppSnapshot, Settings, TimerCompletionEvent, TimerPhase } from './types'
+import type { UpdateState } from './updates'
 
 /** The complete, minimal surface exposed to the sandboxed renderer through preload. */
 export interface PomodoroApi {
@@ -16,4 +17,8 @@ export interface PomodoroApi {
   minimizeWindow(): Promise<void>
   closeWindow(): Promise<void>
   setMiniMode(enabled: boolean): Promise<void>
+  getUpdateState(): Promise<UpdateState>
+  onUpdateStateChanged(listener: (state: UpdateState) => void): () => void
+  checkForUpdates(): Promise<void>
+  installUpdate(): Promise<void>
 }

@@ -11,6 +11,10 @@ export const IPC = {
   WindowMinimize: 'window:minimize',
   WindowClose: 'window:close',
   WindowSetMini: 'window:set-mini',
+  UpdateGetState: 'update:get-state',
+  UpdateCheck: 'update:check',
+  UpdateInstall: 'update:install',
+  UpdateStateChanged: 'update:state-changed',
   StateChanged: 'state:changed',
   PhaseCompleted: 'timer:phase-completed',
 } as const

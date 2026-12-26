@@ -379,3 +379,21 @@ test('a completed focus session updates statistics and auto-starts the break', a
     removeUserDataDir(userDataDir)
   }
 })
+
+test('settings explain that in-app updates are unavailable in development builds', async () => {
+  const userDataDir = createUserDataDir()
+  let app: ElectronApplication | null = null
+
+  try {
+    const running = await launchApp(userDataDir)
+    app = running.app
+    const dialog = await openSettings(running.page)
+
+    await expect(dialog.getByRole('heading', { name: '应用更新' })).toBeVisible()
+    await expect(dialog.getByText('开发环境不检查更新')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: '检查更新' })).toHaveCount(0)
+  } finally {
+    await closeApp(app)
+    removeUserDataDir(userDataDir)
+  }
+})
